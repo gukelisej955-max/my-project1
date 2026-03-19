@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Freundshaft Adm+Prog</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        body { background-color: #0f0a24; color: white; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #3d2b85; padding-bottom: 10px; margin-bottom: 30px; }
+        .specialists { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
+        .card { background: #1a143d; padding: 20px; border-radius: 15px; text-align: center; border: 1px solid #3d2b85; transition: 0.3s; }
+        .card:hover { transform: translateY(-5px); border-color: #8c70ff; }
+        .avatar { width: 120px; height: 120px; border-radius: 50%; background: #3d2b85; margin-bottom: 15px; object-fit: cover; border: 3px solid #6343ff; }
+        .btn { background: #6343ff; color: white; border: none; padding: 12px 25px; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; }
+        .btn:hover { background: #7a5cff; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h2 style="color: #8c70ff; margin: 0;">Freundshaft Adm+Prog</h2>
+    <div id="status" style="font-size: 0.8em; color: #4caf50;">● Система активна</div>
+</div>
+
+<h1 style="text-align: center; margin-bottom: 40px;">Наши специалисты</h1>
+
+<div class="specialists" id="specialist-list">
+    </div>
+
+<script>
+    // Инициализация Supabase (данные из твоих скринов)
+    const SUPABASE_URL = 'https://eurtlurksltrrjkygmym.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_40M7GRpTWHytUZ_DEx-UWQ_GN8918...'; // Использую твой ключ из настроек
+    
+    // Создаем клиент ТОЛЬКО ОДИН РАЗ, чтобы не было ошибки "already declared"
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    async function loadProfiles() {
+        // Загружаем данные из таблицы profiles
+        const { data, error } = await supabaseClient
+            .from('profiles')
+            .select('*');
+
+        if (error) {
+            console.error('Ошибка:', error);
+            return;
+        }
+
+        const container = document.getElementById('specialist-list');
+        container.innerHTML = '';
+
+        data.forEach(user => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            
+            // Проверка на пустую аватарку
+            const userPhoto = user.avatar_url && user.avatar_url !== 'NULL' && user.avatar_url !== 'EMPTY' 
+                ? user.avatar_url 
+                : 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
+
+            card.innerHTML = `
+                <img src="${userPhoto}" class="avatar" alt="photo">
+                <h2 style="margin: 10px 0;">${user.username}</h2>
+                <p style="color: #8c70ff; margin-bottom: 20px;">${user.role || 'Специалист'}</p>
+                <button class="btn" onclick="openChat('${user.username}')">Связаться</button>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    function openChat(name) {
+        const msg = prompt(`Напишите сообщение для ${name}:`);
+        if (msg) {
+            // Отправляем в таблицу massage (как у тебя на скрине)
+            supabaseClient
+                .from('massage') 
+                .insert([{ sender: 'Гость', receiver: name, content: msg }])
+                .then(({ error }) => {
+                    if (error) alert('Ошибка: ' + error.message);
+                    else alert('Сообщение отправлено!');
+                });
+        }
+    }
+
+    // Загрузка при старте
+    loadProfiles();
+
+    // Следим за изменениями в реальном времени
+    supabaseClient
+        .channel('any')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, loadProfiles)
+        .subscribe();
+
+</script>
+</body>
+</html>
